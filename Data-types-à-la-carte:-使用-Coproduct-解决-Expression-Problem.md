@@ -224,7 +224,7 @@ instance (Pretty f, Pretty g) => Pretty (f :+: g) where
 
 ## 参考资料
 
-> 原论文：Swierstra, Wouter. "Data types à la carte." Journal of functional programming 18.4 (2008): 423-436.
-> 使用 type family 实现的论文：Bahr, Patrick. "Composing and decomposing data types: a closed type families implementation of data types à la carte." Proceedings of the 10th ACM SIGPLAN workshop on Generic programming. 2014.
-> Codewars 练习题： [https://www.codewars.com/kata/54808fc8ab03a23e82000a1f/train/haskell](https://www.codewars.com/kata/54808fc8ab03a23e82000a1f/train/haskell)
-> Idris 的实现：[https://github.com/pa-ba/alacarte-idris](https://github.com/pa-ba/alacarte-idris)
+- 原论文：Swierstra, Wouter. "Data types à la carte." Journal of functional programming 18.4 (2008): 423-436.
+- 使用 type family 实现的论文：Bahr, Patrick. "Composing and decomposing data types: a closed type families implementation of data types à la carte." Proceedings of the 10th ACM SIGPLAN workshop on Generic programming. 2014.
+- Codewars 练习题： [https://www.codewars.com/kata/54808fc8ab03a23e82000a1f/train/haskell](https://www.codewars.com/kata/54808fc8ab03a23e82000a1f/train/haskell)
+- Idris 的实现：[https://github.com/pa-ba/alacarte-idris](https://github.com/pa-ba/alacarte-idris)
