@@ -453,4 +453,379 @@ a single-writer/multi-reader register with properties:
 
 - regular register 中 operations 不存在 total order 关系，可能存在 concurrent 操作；但是 sequential consistent 和 atomic register 中的 operations 存在 total order 关系
 
+# Properties of Shared Register
 
+## Composability
+
+### Atomicity is composable
+
+**Theorem**: A history $\hat{H}$ is atomic iff, for each object $X$ involved in $\hat{H}$, $\hat{H}|X$ is atomic.
+
+$\Rightarrow$ 容易证明.
+$\Leftarrow$ 证明思路：
+
+1. 任意 object 上的 history $\hat{H}|X$存在 linearization $\hat{S}_X = (S_X, \rightarrow_{S_X})$，$\rightarrow_{S_X}$ 是 total order relation 
+2. 通过如下$\rightarrow_{S_X}$构造一个 $\hat{H}$上的 partial order $\rightarrow$（之所以是 partial order 可以由 global time 假设得到），这意味着对于每个单独的 object，$\rightarrow$是 total order，把所有的 object 一起考虑的时候，$\rightarrow$是 partial order
+	- $$\forall X: \rightarrow_X \subseteq \rightarrow$$
+	- $$\rightarrow_{H} \subseteq \rightarrow$$
+3. 从 $\rightarrow$ 构造一个 linearization：$\hat{S} = (\cup S_X, \rightarrow_S)$，其中 $\rightarrow_S$ 是 total order，且满足 $\rightarrow \subseteq \rightarrow_S$. 对于 $\rightarrow$ 中的 concurrent operations，可以通过某种方式赋予 order（比如根据 process identity 排序）
+
+#### Note
+
+- 这里证明的 compatibility 适用于一般的 concurrent object，包括 stack… 不仅包括 register
+
+
+### Sequential consistency is not composable
+
+证明：略
+
+Each register considers its own “logical time” in which its execution is correct. But as these logical times are independent, they cannot be combined, which prevents sequential consistency from being composable. The “real-time” reference on which atomicity is based allows it to be composable (all registers considers the same reference time).
+
+### Impossibility of atomic register in $CAMP_{t,n}(t \ge n/2)$
+
+There is no algorithm that builds an atomic read/write register in the system model $CAMP_{t,n}(t \ge n/2)$.
+
+
+#### 证明思路
+
+- 由于 $t \ge n/2$，可以把 $n$ 分为两组，这两组可以各自分别 crash。
+- sender 的 message 的 async 的性质对于消息接收方来说和 sender 暂时 crash 了没有区别（indistinguishability argument），都是一段时间内收不到消息，所以可能出现一组 write 成功了，但另一组没有读到 latest write 的消息的可能性（由于 async 性质，这个 write 消息还没被接收到），违背了 atomicity
+
+
+# Single-writer Multi-reader Regular Register
+
+## 条件
+
+- $$CAMP_{n,t}(t < n/2)$$
+- single writer: 只有一个预先已知的 process 会 write，其他 process 不会 write
+- 对于一个 writer 在 write request 之后，在 write response 之前 crash 的情况，当成是一个 write 和其他之后所有 read 都 concurrent 的情况处理
+
+
+
+## Local variables
+
+Each process $p_i$ has:
+
+- $reg_i$: the current register value known by $p_i$
+- $wsn_i$: writer sequence number: the sequence number associated with the value currently saved in $reg_i$
+
+## Algorithm
+
+<img width="896" alt="截屏2023-12-03 22 10 07 df2b3d655dc7499b91d2a489c2a014db" src="https://github.com/user-attachments/assets/6f4a2a8e-af9a-429c-9e13-0966d11e6d3f">
+
+
+## Note
+
+- read 时，使用 $wsn_i$ 来判断数据是否 stale
+- write/read 时，需要依赖 majority 的 ack 来判断是否成功
+	- 由于 $t < n/2$, 总存在一个 process 是 correct 的，通过这个 process 来传递正确的值
+- $wsn_i$ 被用于 attach 在 write broadcast 中
+- 由于 single writer，同时总是递增且全局唯一的
+- $reqsn_i$ 是用于 receive read ack 时方便定位对应的发送的 serial number，可以由发送中间件实现
+- 事实上只需要 `read_ack + write_ack > n / 2` 即可，不需要都达到 majority
+- 之所以这个算法不是 atomic 的，是因为 read 得到的可能是正在写入的值（即存在 concurrent write 的情况），而不是已经写入成功的值
+
+# Single-writer Multi-reader Atomic Register
+
+## 核心思路
+
+- force a read to write
+- 把 write embed 在 read 操作中
+- 这个 embedded write 想当于帮助 read 得到的 value 真正 write 成功
+- 对于 SWMR regular register 来说，read 得到的不一定是已经 write 成功的值，可能是正在 write 或是由于 write process crash 而导致的 被污染的值，atomic register 在 read 时要求读到的值一定已经 write 成功了
+- embed writing 不意味着违反了 single writer，因为 single writer 是指调用 `REG.write`，single writer 最大的作用是保证存在全局唯一且递增的 `wsn`.
+
+## Algorithm
+
+![B78876A9-4455-4CDA-A7AE-80883B156D95 945c01f7467f4da5940f68f6fc1edaf0](https://github.com/user-attachments/assets/dc06807d-a0b4-4e80-a6bf-ec7a06446f50)
+
+- 多加了两行 N1，N2
+
+# Multi-writer Multi-reader Atomic Register
+
+## 环境
+
+- $$CAMP_{n,t}(t < n/2)$$
+
+## Intuition
+
+- 相比于 single-writer 的场景，主要差别是 single writer 可以构造全局唯一且单调递增的 write sequence number，在 multi-writer 场景下，需要构造这样的 sequence number
+- 使用 `(local_clock, process_id, operation_type)` 三元组及其字典序来构造 linearization 所需要的  operation 之间的 total order 关系
+	- 其中 `operation_type = {read, write}` 且 `write < read`
+- 使用 two-phase distributed algorithm 的思路
+	- 第一阶段：acquire information
+	- 第二阶段：update system state
+
+## Algorithm （ABD construction）
+
+<img width="748" alt="CleanShot 2023-12-06 at 12 07 56@2x 45ecb5e57213426bab11af0a77279962" src="https://github.com/user-attachments/assets/99df5bf2-83b7-4656-80f8-4913571be13e">
+
+
+### definition
+
+- effective read: the invoking process does not crash while executing it
+- effective write: either the invoking process does not crash while executing it, or if it does crash the value it writes is returned by an effective read
+
+### Invariants
+
+#### 不同 effective write 的 logical clock 不同
+
+Let `w1` and `w2` be two effective write operations timestamped `⟨sn1, id1⟩` and `⟨sn2, id2⟩`, respectively. `w1 != w2 => ⟨sn1, id1⟩ != ⟨sn2, id2⟩`.
+  
+其中 `⟨sn1, id1⟩` 代表 `⟨local_clock, process_id⟩ `
+
+#### logical clock 可以反映 read/write 的 casual order 关系
+
+Let `op1` and `op2` be two effective operations timestamped `⟨sn1, id1⟩` and `⟨sn2, id2⟩`, respectively, such that `op1` terminates before `op2` starts. We have:
+If `op1` is a read or a write operation and `op2` is a read operation, then `⟨sn1, id1⟩ ≤ ⟨sn2, id2⟩`.
+If `op1` is a read or a write operation and `op2` is a write operation, then `⟨sn1, id1⟩ < ⟨sn2, id2⟩`.
+
+#### 对于每个可能的 execution，其中包含的 effective operation 都有 linearization
+
+There is a total order `S` on all the effective operations 
+(i) that respects their real-time occurrence order, and 
+(ii) is such that any read operation obtains the value written by the last write operation that precedes it in `S`.
+
+而且这个 linearization 的 total order 关系由 `(local_clock, process_id, operation_type)` 的字典序决定
+
+# Multi-writer Multi-reader Sequentially Consistent Registers
+
+由于 sequentially consistent 性质不是可组合的，所以没办法为单个 register 设计算法后组合起来，这里使用的算法是让每一个 register 使用相同的 physical/logical time
+
+## Alg1. Local fast read operations
+
+![3C952D64-B1F4-4351-869E-36841EF46958 2958950da81b4d4290273cb105b15d25](https://github.com/user-attachments/assets/fbb728a4-478b-49d0-8804-213e36720f45)
+
+![1E5E858D-21B9-4350-8394-0996260BE4F1 a323df4a2fe5466389a961b89e637ec1](https://github.com/user-attachments/assets/2570cb8b-b3aa-4e54-9710-52fbfd4477c0)
+
+
+- 注意图里的 `TO_broadcast` 指的是 total order casual order URB broadcast
+- 为了构造 sequentially consistent 所需要的 total order，可以首先使用 TO+CO-URBbroadcast 把 write operations 构造 total order，接着把两个连续 write 之间的 read 按顺序排好以此来构造总的 total order
+- 该算法 read 只需要读 local variable，所以是 fast read
+
+## Alg2. Local fast write operations
+
+![B1B88E9E-41DC-47AF-9B82-43E260AB3D5F 750b3b674b0f4c638fc57511e7f0be4d](https://github.com/user-attachments/assets/134fac3e-57c6-452f-b7fb-d5ebae5a44cf)
+
+该算法想当于把 TO-broadcast 的接受 reply 的操作异步化
+
+# Register with Failure Detectors
+
+## Quorum failure detectors $\Sigma$
+
+对于任意 process $i$，该 detectors 在任意时刻 $\tau$ 能提供一个 quorum local variable $sigma_i^{\tau}$，满足：
+
+- intersection: $\forall i,j \in \{ 1,...,n \}: \forall \tau,\tau' \in T: sigma_i^{\tau} \bigcap sigma_j^{\tau'} \ne \phi$
+- liveness: $\exist \tau \in T: \forall \tau' \ge \tau: \forall i \in correct(F): sigma_i^{\tau'} \subseteq correct(F)$
+
+### note
+
+- 对于 $t < n/2$这个条件来说，可以使用与构造 failure detector $\Theta$ 相同的算法构造 $\Sigma$.
+
+## SWSR atomic register under $CAMP_{t,n}(\Sigma)$
+
+
+![13D986A2-EBD1-4A56-8442-C38B0BA4256A 073e3896df794076b4b6c39cabfb2a83](https://github.com/user-attachments/assets/3807b623-4251-4cc3-a0ed-066afb3ced49)
+
+- 和 $CAMP_{t,n}(t < n/2)$构造算法几乎一样
+- REG.write 函数中会广播 write 给所有 process，然后等待某个时刻 sigma 给出的 process identity 包含于 ack 的 process identity
+	- 注意 sigma 是会变的，而且由于 liveness 性质该条件 eventually 会满足
+
+## Weakest failure detectors condition for atomic register
+
+可以证明 $\Sigma$ 是 atomic register 的 weakest 的 failure detector condition
+
+## Failure detectors $\Theta$ vs. $\Sigma$
+
+- intersection 和 liveness property 合起来可以导出 failure detectors $\Theta$ 定义中的 accuracy property
+	- 这意味着在任何条件下 failure detector $\Sigma$ 总是能推出 $\Theta$
+- 可以证明，当 $t \ge n / 2$时，$\Theta$ 无法导出 $\Sigma$，这意味着此条件下 $\Sigma$ is strictly stronger than $\Theta$
+
+# Consensus
+
+## 定义
+
+operation `propose(...)`
+
+If a process $p_i$ invokes $propose(v_i)$ and obtains the value $w$, we say “$p_i$proposes$v_i$”, and “$p_i$decides $w$”. `propose` 需要满足如下性质：
+
+- **validity**: A decided value is a proposed value.
+- **agreement**: No two processes decide different values.
+- **termination**. Each correct process decides a value.
+
+# Total Order Broadcast
+
+## Total order delivery
+
+- **TO delivery**: If a process TO-delivers message $m$ before $m'$, no process TO-delivers $m'$ before $m$.
+
+TO broadcast = URB broadcast + TO delivery property
+
+注意：
+- TO-broadcast requires that all correct processes TO-deliver the same sequence of messages, and each faulty process TO-delivers a prefix of this sequence.
+- Total order broadcast 不意味着 FIFO 或者 causal order (CO)，因为 total order 只保证了所有 process 收到的顺序一样，但不保证按照某一特定顺序。
+- 因此存在如下概念：
+	- TO URB
+	- TO+FIFO URB
+	- TO+CO URB
+- 在现实中，可能并不需要 total order 的特性，比如 A 专款给 B 和 C 专款给 D 两个 message 并不一定需要保证顺序，也就是说 partial order broadcast 也就够了
+
+## Consensus and TO-broadcast Are Equivalent in $CAMP_{n,t}(\phi)$
+
+$CAMP_{n,t}(CONS)$, $CAMP_{n,t}(TO-broadcast)$ 拥有相同的 computability power
+
+### From Consensus to TO-broadcast
+
+#### Algorithm
+
+<img width="784" alt="CleanShot 2023-12-15 at 19 17 40@2x 8ef054e646f445e6ad96899afee1566e" src="https://github.com/user-attachments/assets/acc3803a-bd02-4f57-bd44-46daf0a1bba8">
+
+
+Note:
+
+- order message 的顺序是任意的，因为 total order 只保证了所有 process 的 message 顺序一致，而没有保证顺序具体是什么
+
+### From TO-broadcast to Consensus
+
+<img width="768" alt="CleanShot 2023-12-15 at 19 28 22@2x fb46af16efef42b1b94a5d7921680b15" src="https://github.com/user-attachments/assets/cadc5b0f-7f07-43cf-b364-7ca2697e0e1c">
+
+
+## Universal Construction for Replicated State Machine
+
+<img width="835" alt="CleanShot 2023-12-15 at 19 49 11@2x 836b8db6f57446248bb5d1d38eaafe31" src="https://github.com/user-attachments/assets/d55f9b0f-0f78-48e1-aa66-d5326877c4d3">
+
+Note:
+
+- `TO_broadcast` 和 `TO_deliver` 都是 blocking 的
+- msg 包括三个参数 `(operation, parameter, process_id)`
+- $\delta$是状态转移函数，假设是 deterministic 的
+- 之所以叫 universal 是因为，这个 construction 没有假设 concurrent object 的具体性质，只要求存在 total order process
+
+## Ledger Object
+
+- 例子：blockchain
+- list of record，提供两个操作：read（snapshot the list），append（append a record to the list）
+
+### Atomic ledger
+
+#### definition
+
+- If the invoking process does not crash during its execution, an invocation of read() or append() terminates.
+- The operations read() and append() appear as if they have been executed sequentially (let S be the corresponding sequence), and this order is such that if the operation op1 terminated before the operation op2 started, then op1 appears before op2 in S.
+- The value returned by an invocation of read() is the sequence of records starting from the first record until until the last record appended to the ledger before the invocation of this read operation.
+
+#### note
+
+##### vs. shared register
+
+A read/write register allows a value v to be overwritten before being read by a process; when this occurs, it is as if the value v had never been written in the register. This is not possible with objects such as a ledger, a stack, or a queue, in which no value can be “lost”.
+
+##### vs. replicated state machine
+
+- ledger 保留了所有的 record，state machine 只保留了最终的 state
+- 两者可以互相实现
+
+#### computability power
+
+- $CAMP_{n,t}(CONS)$, $CAMP_{n,t}(TO-broadcast)$ 和 $CAMP_{n,t}(LEDGER)$拥有相同的 computability power，即可以两两相互实现
+
+# FLP Theorem
+
+ **TLDR**: consensus agreement abstraction cannot be implemented in $CAMP_{n,t}(\phi)$.
+
+在 CAMP 的条件下，如果不增强假设，不可能构造 consensus agreement algorithm
+
+## Intuition
+
+- 在 async + crash failure 假设下，process 无法区分其他 process 是 communication 太慢了还是 crash 了
+	- 这意味着 process 无法决定是否需要继续等待，如果停止等待则可能违反 safety property（correct process 应该正确得到处理），如果继续等待则可能违反 liveness property（操作应该返回）
+
+## 实际应用
+
+来自 Designing Data-intensive Application 这本书
+
+> FLP结论是基于异步系统模型而做的证明，这是一个非常受限的模型，它假定确定性算法都不能使用任何时钟或超时机制。如果算法可以使用超时或其他方法未检测崩溃节点（即使怀疑可能是误报），那么可以实现稳定的共识方案[^1]。另外，即使算法使用了随机数来 检测节点故障 [^2] 也可以绕过FLP结论。因此，FLP结论有其重要的理论意义，但对于实际的分布式系统通常达成共识是可行的。
+
+[^1]:	Unreliable Failure Detectors for Reliable Distributed Systems
+
+[^2]:	Another Advantage of Free Choice: Completely Asynchronous Agreement Protocols
+
+# Weakest failure detector for consensus
+
+failure detector $\Sigma \times \Omega$ 是 CAMP 下实现 consensus 的最弱 failure detector
+
+其中 $\Sigma$ 是 quorum failure detector，$\Omega$是 eventual leader failure detector，定义如下：
+
+- validity: $\forall i \in N: \forall \tau \in T: leader_i^\tau \in N$
+- eventual leadership: $\exist l \in correct(F), \exist \tau \in T: \forall \tau' \ge \tau: \forall i \in correct(F): leader_i^{\tau'} = l$
+
+
+**intuition**: eventually all these local variables $leader_i$ contain forever the identity of the same non-faulty process, 这个 process 被称为 leader
+
+## note
+
+- 由于 $t < n/2$能 reduce 得到 $\Sigma$，所以 $CAMP_{t,n}(t < n/2)$下最弱的 failure detector 也是 $\Omega$.
+- 可以用 eventual perfect failure detector `<>P` 构造 $\Omega$，只需要取 `<>P` 的 $node\_set - suspected$集合中 process id 最小的作为 leader 即可
+
+# Non-blocking Atomic Commit
+
+NBAC 提供了一个 operation `nbac_propose()`, 输入是 `{yes, no}`，输出是 `{commit, abort}`
+
+NBAC 的定义：
+
+![55384AEB-411F-4E30-A746-5F2B19760D1B 1bbbcc131c8a45f1a4397a474528adae](https://github.com/user-attachments/assets/ce93b613-9070-4584-92be-be477f341607)
+
+NBAC 和 consensus 的主要区别是，failure pattern 不仅出现在 termination 这个条件中，也出现在 obligation 这个条件中。 NBAC 要求，在 good circumstances 时，decision must be “commit”.
+
+# Classic Paxos
+
+对应代码实现：[https://github.com/cjwcommuny/toy-paxos-classic](https://github.com/cjwcommuny/toy-paxos-classic)
+
+## Alpha Communication Abstraction
+
+定义 communication operation `alpha(r, v)`, 其中参数 r 是 round，对于单个 process 来说，round 单调递增，且 round 全局 unique，`alpha(r, v)` 满足如下条件：
+
+- Alpha-validity. The value returned by an invocation `alpha(r, v)` is either ⊥, or a value `v′` such that there is a round `r′ <= r` and `alpha(r′, v′)` has been invoked by some process.
+- Alpha-agreement. Let alpha(r,−) and alpha(r′,−) be two invocations that return v and v′, respectively. We have, $(v = \perp) \vee (v' = \perp) \vee (v=v')$
+- Alpha-convergence. If the invocation `I = alpha(r,−)` is such that any invocation `I′ = alpha(r′,−)`, which (started before `I` terminates), where `r′ < r`, `I` returns a non-⊥ value.
+- Alpha-termination. Any invocation `alpha()` by a correct process terminates.
+
+### 解释
+
+- alpha object 可以看作 shared one-shot storage object，最开始存储的是 $\perp$，之后存储第一个 value。如果同时被多个 process 访问，会返回 $\perp$，如果顺序访问，则返回自己存储的值
+- 这里的 alpha 也被叫做 write-once register
+
+### Alpha 在 $CAMP{t,n}(t<n/2)$ 下的实现
+
+<img width="732" alt="CleanShot 2023-12-31 at 22 50 23@2x 078cd366864b4c179b49da31c9f54d93" src="https://github.com/user-attachments/assets/b43b7646-04a2-4868-adec-7d301f3521de">
+
+
+#### 概念解释
+
+每个 process $i$ 有如下变量：
+- $value_i$: 用于存储值
+- $lre_i$: last round entered, initialized to 0. 用于标记 process $i$ 最后一次被哪个 process 读过
+- $lrww_i$: the number of the last round with write，用于标记 $value_i$ 的写入 round number
+
+#### 核心思路
+
+- 通过 majority read + majority write 保证不存在并发冲突
+- Stage-1 通过 majority read 获取各个 process 的 value，并标记（通过 lre）这些 value 被自己读过
+- Stage-2 如果查看各个 process 的 value，如果已经有 process 写过，将在 stage-3 帮助写这个 value；如果没有 process 写过 value，则在 stage-3 尝试写入自己的 value
+- Stage-3 通过 majority write 尝试写入 stage-2 决定的 value，这里的 write 会查看 lre 查看是否在自己读过之后还有其他 process 也读过，该算法只允许最后读过的 process 去写
+	 
+## Consensus for $CAMP_{t,n}(t <n/2, \Omega)$
+
+<img width="569" alt="CleanShot 2023-12-31 at 22 45 57@2x 1de86e7c88694989accbd6baad49fc50" src="https://github.com/user-attachments/assets/c40dc39e-97a1-4353-add1-48535e405ac4">
+
+
+- 这里 `leader` 由 $\Omega$ 提供
+- 第 $i$ 个 process 的第 $k$ 个 round number 是 $k \times n + i$，其中 $n$ 是 process 总数
+	- 这个也可以用 tuple `(serial_num, process_id)` 
+- 该算法分离了 $t<n/2$ 和 $\Omega$ 两个条件
+- 该算法使用 $\alpha$ 保证了 safety（validity & agreement），$\Omega$ 保障了 liveness（termination）
+- $\Omega$ 的作用是打破对称性，如果没有 $\Omega$，可能出现多个 process 无法 progress 的情况，因此需要唯一的一个 leader 来最终拍板
+
+## Implementation
+
+由于在 async 假设下，实际上 $\Omega$ 无法实现，所以 Paxos 只保证了 consensus 的 agreement 和 validity 两个条件 而不保证 termination 条件
