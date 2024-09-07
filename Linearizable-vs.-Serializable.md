@@ -1,6 +1,6 @@
 # TLDR
 
-Linearizable 和 Serializable 的主要区别在于是否保持 global time order 不变
+[Linearizable](https://en.wikipedia.org/wiki/Linearizability) 和 [Serializable](https://en.wikipedia.org/wiki/Database_transaction_schedule) 的主要区别在于是否保持 global time order 不变
 
 # 解释
 
