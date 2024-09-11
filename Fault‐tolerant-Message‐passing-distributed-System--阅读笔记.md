@@ -1,3 +1,5 @@
+这篇是 [Fault‐tolerant Message‐passing distributed System](https://link.springer.com/book/10.1007/978-3-319-94141-7) 这本书的阅读笔记……
+
 # Notation & Assumptions
 
 - process: 相当于一个 actor
