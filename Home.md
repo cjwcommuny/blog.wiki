@@ -8,3 +8,5 @@
 
 [Data types à la carte: 使用 Coproduct 解决 Expression Problem](https://github.com/cjwcommuny/blog/wiki/Data-types-%C3%A0-la-carte:-%E4%BD%BF%E7%94%A8-Coproduct-%E8%A7%A3%E5%86%B3-Expression-Problem)
 
+[Ghosts of departed proofs 阅读笔记](https://github.com/cjwcommuny/blog/wiki/Ghosts-of-departed-proofs-%E9%98%85%E8%AF%BB%E7%AC%94%E8%AE%B0)
+
