@@ -4,6 +4,8 @@
 
 [todo: VictoriaMetrics 预聚合]
 
+[Tokio 的 budget 机制](https://github.com/cjwcommuny/blog/wiki/Tokio-%E7%9A%84-budget-%E6%9C%BA%E5%88%B6)
+
 [Fault‐tolerant Message‐passing distributed System 阅读笔记](https://github.com/cjwcommuny/blog/wiki/Fault%E2%80%90tolerant-Message%E2%80%90passing-distributed-System--%E9%98%85%E8%AF%BB%E7%AC%94%E8%AE%B0)
 
 [Linearizable vs. Serializable](https://github.com/cjwcommuny/blog/wiki/Linearizable-vs.-Serializable)
