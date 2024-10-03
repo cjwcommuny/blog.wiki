@@ -6,7 +6,7 @@
 
 ## TLDR
 
-位每个任务设定一个 budget，当这个任务成功从一个 await point 达到下一个 await point 时，budget 会减少，当 budget 减到零时，任务必须将控制权返还给 runtime
+为每个任务设定一个 budget，当这个任务成功从一个 await point 达到下一个 await point 时，budget 会减少，当 budget 减到零时，任务必须将控制权返还给 runtime
 
 ## 解释
 
