@@ -6,6 +6,8 @@
 
 [ClickHouse 论文笔记](https://github.com/cjwcommuny/blog/wiki/ClickHouse-%E8%AE%BA%E6%96%87%E7%AC%94%E8%AE%B0)
 
+[InfluxDB 3 的 WAL 写入整体架构](https://github.com/cjwcommuny/blog/wiki/InfluxDB-3-%E7%9A%84-WAL-%E5%86%99%E5%85%A5%E6%95%B4%E4%BD%93%E6%9E%B6%E6%9E%84)
+
 ## 分布式系统
 
 [Fault‐tolerant Message‐passing distributed System 阅读笔记](https://github.com/cjwcommuny/blog/wiki/Fault%E2%80%90tolerant-Message%E2%80%90passing-distributed-System--%E9%98%85%E8%AF%BB%E7%AC%94%E8%AE%B0)
