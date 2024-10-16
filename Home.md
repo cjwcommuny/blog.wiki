@@ -1,8 +1,6 @@
 # 目录
 
-[todo: VictoriaMetrics 降采样]
-
-[todo: VictoriaMetrics 预聚合]
+[MinIO 源码笔记](https://github.com/cjwcommuny/blog/wiki/MinIO-%E6%BA%90%E7%A0%81%E7%AC%94%E8%AE%B0)
 
 [Tokio 的 budget 机制](https://github.com/cjwcommuny/blog/wiki/Tokio-%E7%9A%84-budget-%E6%9C%BA%E5%88%B6)
 
