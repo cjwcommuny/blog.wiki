@@ -1,6 +1,6 @@
 ## 没有 HKT（Higher-kinded Types）
 
-没有 HKT 是在 Rust 实现 `Functor` 的第一个难点，但是可以使用 Rust 1.65 引入的 GAT 特性来绕过，比如可以这样写：
+没有 HKT 是在 Rust 实现 [`Functor`](https://wiki.haskell.org/Functor) 的第一个难点，但是可以使用 Rust 1.65 引入的 GAT 特性来绕过，比如可以这样写：
 
 ```rust
 trait Functor {
