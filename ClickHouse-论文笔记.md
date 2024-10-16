@@ -19,6 +19,7 @@ small parts 会被 merge 为更大的 parts，merge 过程中的 source parts �
 [https://kb.altinity.com/altinity-kb-schema-design/insert\_deduplication/](https://kb.altinity.com/altinity-kb-schema-design/insert_deduplication/)
 
 > the server maintains hashes of the N last inserted parts (e.g. N=100) and ignores re-inserts of parts with a known hash. Hashes for non-replicated and replicated tables are stored locally, respectively, in Keeper.
+
 > For more control over the deduplication process, clients can optionally provide an insert token that acts as a part hash.
 
 clickhouse insert 时不会主动调用 fsync：
@@ -50,7 +51,9 @@ Replication log 用于记录 operation，具体 operation 的内容（比如 ins
 只保证 Eventually consistency
 
 > Nodes advance the state of a table using three operations: 1. Inserts add a new part to the state, 2. merges add a new part and delete existing parts to/from the state, 3. mutations and DDL statements add parts, and/or delete parts, and/or change table metadata, depending on the concrete operation. Operations are performed locally on a single node and recorded as a sequence of state transition in a global replication log.
+
 > The replication log is maintained by an ensemble of typically three ClickHouse Keeper processes which use the Raft consensus algorithm
+
 > the replication log is replayed asynchronously on all other nodes
 
 
