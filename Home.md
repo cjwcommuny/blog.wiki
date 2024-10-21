@@ -12,6 +12,8 @@
 
 [Fault‐tolerant Message‐passing distributed System 阅读笔记](https://github.com/cjwcommuny/blog/wiki/Fault%E2%80%90tolerant-Message%E2%80%90passing-distributed-System--%E9%98%85%E8%AF%BB%E7%AC%94%E8%AE%B0)
 
+[Too many clocks](https://github.com/cjwcommuny/blog/wiki/Too-many-clocks)
+
 [Linearizable vs. Serializable](https://github.com/cjwcommuny/blog/wiki/Linearizable-vs.-Serializable)
 
 ## Rust 相关
